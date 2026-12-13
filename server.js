@@ -22,6 +22,8 @@ const TIMEOUT_MS = 6000;
 const ORIGIN_HOST = env.ORIGIN_HOST || 'dokploy-traefik';
 const ORIGIN_PORT = Number(env.ORIGIN_PORT || 443);
 let originReachable = true;
+const CF_TOKEN = env.CF_API_TOKEN || '';
+const CF_ACCOUNT = env.CF_ACCOUNT_ID || '';
 
 function probeOrigin(host, path, tls) {
   return new Promise((resolve, reject) => {
@@ -68,6 +70,31 @@ const dokploy = async (path) => {
   return body?.json ?? body?.data ?? body;
 };
 
+let workersOk = true;
+const cf = async (path) => {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/${path}`, {
+    headers: { authorization: `Bearer ${CF_TOKEN}` }, signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`cf ${path} -> ${res.status}`);
+  return (await res.json()).result;
+};
+
+/** Cloudflare Workers that have a public URL (custom domain or workers.dev). */
+async function discoverWorkers() {
+  const out = [];
+  const [sub, scripts, domains] = await Promise.all([cf('workers/subdomain'), cf('workers/scripts'), cf('workers/domains')]);
+  const custom = new Map();
+  for (const d of domains || []) if (d.enabled !== false) custom.set(d.service, [...(custom.get(d.service) || []), d.hostname.toLowerCase()]);
+  const flags = await Promise.allSettled(scripts.map(sc => cf(`workers/scripts/${encodeURIComponent(sc.id)}/subdomain`)));
+  scripts.forEach((sc, i) => {
+    const hosts = [...(custom.get(sc.id) || [])];
+    if (flags[i].status === 'fulfilled' && flags[i].value?.enabled && sub?.subdomain) hosts.push(`${sc.id}.${sub.subdomain}.workers.dev`);
+    // One card per worker: prefer the custom domain, else workers.dev.
+    if (hosts[0] && !HIDE.has(hosts[0])) out.push({ host: hosts[0], name: sc.id, project: 'Cloudflare Workers', kind: 'worker', path: '/', https: true });
+  });
+  return out;
+}
+
 const inScope = (host) => host && (host === DOMAIN || host.endsWith('.' + DOMAIN)) && !HIDE.has(host);
 
 async function discover() {
@@ -99,6 +126,10 @@ async function discover() {
       discovery = { ok: false, error: String(err.message || err), at: Date.now() };
     }
   }
+  if (CF_TOKEN && CF_ACCOUNT) {
+    try { for (const w of await discoverWorkers()) if (!found.has(w.host)) found.set(w.host, w); workersOk = true; }
+    catch (e) { workersOk = false; if (env.DEBUG_CHECK) console.log('workers discovery failed', e.message); }
+  }
   let changed = false;
   for (const [host, info] of found) {
     if (!services.has(host)) {
@@ -108,11 +139,11 @@ async function discover() {
     } else {
       const s = services.get(host);
       const merged = { ...s, ...info };
-      if (JSON.stringify([s.name, s.project, s.path]) !== JSON.stringify([merged.name, merged.project, merged.path])) changed = true;
+      if (JSON.stringify([s.name, s.project, s.path, s.kind]) !== JSON.stringify([merged.name, merged.project, merged.path, merged.kind])) changed = true;
       Object.assign(s, info);
     }
   }
-  for (const host of [...services.keys()]) if (!found.has(host) && (discovery.ok || !DOKPLOY_URL)) { services.delete(host); changed = true; }
+  for (const [host, sv] of [...services]) if (!found.has(host) && (sv.kind === 'worker' ? workersOk : (discovery.ok || !DOKPLOY_URL))) { services.delete(host); changed = true; }
   if (changed) broadcast();
 }
 
@@ -125,7 +156,8 @@ async function check(host) {
   try {
     let r;
     const path = s.path && s.path !== '/' ? s.path : '/';
-    if (originReachable) {
+    if (s.kind === 'worker') r = await probePublic(url);
+    else if (originReachable) {
       try { r = await probeOrigin(host, path, s.https); }
       catch (e) {
         if (['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH'].includes(e.code)) { originReachable = false; r = await probePublic(url); }
@@ -133,7 +165,7 @@ async function check(host) {
       }
     } else r = await probePublic(url);
     code = r.code;
-    if (code === 404 && r.body.trim() === '404 page not found') status = 'offline'; // Traefik: no route/container
+    if (s.kind !== 'worker' && code === 404 && r.body.trim() === '404 page not found') status = 'offline'; // Traefik: no route/container
     else if ([502, 503, 504].includes(code)) status = 'offline';
     else if (code >= 500) status = 'degraded';
     else status = 'online';

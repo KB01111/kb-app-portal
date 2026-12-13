@@ -16,18 +16,26 @@ const ago = (t) => {
 const arrow = '<svg class="go" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 
 function skeleton() {
-  list.innerHTML = '<div class="group skeleton"><div class="rows">' + Array.from({ length: 4 }, () =>
-    '<div class="row"><div class="sk" style="width:80px"></div><div><div class="sk" style="width:40%;margin-bottom:8px"></div><div class="sk" style="width:60%;height:10px"></div></div><div></div><div></div><div></div></div>').join('') + '</div></div>';
+  list.innerHTML = '<div class="group skeleton"><div class="cards">' + Array.from({ length: 6 }, () =>
+    '<div class="card"><div class="card-head"><div class="sk" style="width:40px;height:40px;border-radius:11px"></div><div><div class="sk" style="width:55%;margin-bottom:8px"></div><div class="sk" style="width:80%;height:10px"></div></div></div><div class="card-foot"><div class="sk" style="width:70px;height:20px;border-radius:999px"></div></div></div>').join('') + '</div></div>';
 }
 
-function row(s) {
-  const hostPath = s.host;
-  return `<a class="row${firstRender || seen.has(s.host) ? '' : ' enter'}" data-s="${s.status}" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.name)}, ${LABEL[s.status]}. Open ${esc(hostPath)}">
-    <span class="state" data-s="${s.status}"><i></i>${LABEL[s.status]}</span>
-    <span class="name"><strong>${esc(s.name)}${s.isNew ? '<span class="tag">New</span>' : ''}</strong><span class="host">${esc(hostPath)}</span></span>
-    <span class="num lat" title="Response time">${s.latency != null ? s.latency + ' ms' : (s.code ? 'HTTP ' + s.code : '—')}</span>
-    <span class="num dur" title="Time in this state">${s.status === 'checking' ? '' : (s.status === 'online' ? 'up ' : 'since ') + ago(s.since).replace(' ago', '')}</span>
-    ${arrow}</a>`;
+function card(s) {
+  const worker = s.kind === 'worker';
+  const lat = s.latency != null ? s.latency + ' ms' : (s.code ? 'HTTP ' + s.code : '');
+  const dur = s.status === 'checking' ? '' : (s.status === 'online' ? 'up ' : 'since ') + ago(s.since).replace(' ago', '');
+  return `<a class="card${firstRender || seen.has(s.host) ? '' : ' enter'}" data-s="${s.status}" data-k="${worker ? 'worker' : 'app'}" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.name)}, ${LABEL[s.status]}. Open ${esc(s.host)}">
+    <div class="card-head">
+      <span class="mono" aria-hidden="true">${esc(s.name.trim().charAt(0) || '?')}</span>
+      <span class="name"><strong>${esc(s.name)}${s.isNew ? '<span class="tag">New</span>' : ''}</strong><span class="host">${esc(s.host)}</span></span>
+      ${arrow}
+    </div>
+    <div class="card-foot">
+      <span class="state" data-s="${s.status}"><i></i>${LABEL[s.status]}</span>
+      <span class="num" title="Response time and time in this state">${[lat, dur].filter(Boolean).join(' · ')}</span>
+      <span class="kind">${worker ? 'Worker' : 'App'}</span>
+    </div>
+  </a>`;
 }
 
 function render() {
@@ -62,7 +70,7 @@ function render() {
     const groups = new Map();
     for (const s of shown) (groups.get(s.project) || groups.set(s.project, []).get(s.project)).push(s);
     list.innerHTML = [...groups].map(([p, items]) =>
-      `<section class="group"><h2>${esc(p)} <small>${items.length}</small></h2><div class="rows">${items.map(row).join('')}</div></section>`).join('');
+      `<section class="group"><h2>${esc(p)} <small>${items.length}</small></h2><div class="cards">${items.map(card).join('')}</div></section>`).join('');
   }
   all.forEach(s => seen.add(s.host));
   firstRender = false;
