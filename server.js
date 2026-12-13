@@ -207,10 +207,9 @@ const SEC_HEADERS = {
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
-  if (req.headers['x-forwarded-proto'] === 'http') {
-    res.writeHead(301, { location: `https://${req.headers.host}${req.url}` });
-    return res.end();
-  }
+  // No http->https redirect here: behind the Cloudflare Tunnel, Traefik(:80) sets
+  // x-forwarded-proto: http even for edge-HTTPS requests, so redirecting loops.
+  // The CF edge (Always Use HTTPS) handles the public http->https upgrade.
   if (url.pathname === '/api/services') {
     res.writeHead(200, { ...SEC_HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(snapshot()));
