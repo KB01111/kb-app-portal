@@ -1,5 +1,7 @@
 // KB Helios portal: discovers hosted apps from Dokploy, health-checks them, streams updates.
 import http from 'node:http';
+import https from 'node:https';
+import httpMod from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
@@ -16,6 +18,36 @@ HIDE.add(DOMAIN);
 const DISCOVERY_MS = Math.max(15, Number(env.DISCOVERY_INTERVAL_SEC || 60)) * 1000;
 const CHECK_MS = Math.max(5, Number(env.CHECK_INTERVAL_SEC || 20)) * 1000;
 const TIMEOUT_MS = 6000;
+// Checks go straight to Traefik on the Docker network (bypassing Cloudflare/Access, which would answer for every host).
+const ORIGIN_HOST = env.ORIGIN_HOST || 'dokploy-traefik';
+const ORIGIN_PORT = Number(env.ORIGIN_PORT || 443);
+let originReachable = true;
+
+function probeOrigin(host, path, tls) {
+  return new Promise((resolve, reject) => {
+    const mod = tls ? https : httpMod;
+    const req = mod.request({
+      host: ORIGIN_HOST, port: tls ? ORIGIN_PORT : 80, path, method: 'GET', timeout: TIMEOUT_MS,
+      headers: { host, 'user-agent': 'kb-portal-health/1.0' },
+      ...(tls ? { servername: host, rejectUnauthorized: false } : {}),
+    }, (res) => {
+      const chunks = []; let n = 0;
+      res.on('data', (c) => { if (n < 64) { chunks.push(c); n += c.length; } else res.destroy(); });
+      res.on('close', () => resolve({ code: res.statusCode, body: Buffer.concat(chunks).toString().slice(0, 64) }));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function probePublic(url) {
+  const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': 'kb-portal-health/1.0' } });
+  const code = res.status;
+  const body = code === 404 ? (await res.text()).slice(0, 64) : '';
+  res.body?.cancel?.().catch(() => {});
+  return { code, body };
+}
 
 let extra = [];
 try { extra = JSON.parse(readFileSync(join(ROOT, 'services.extra.json'), 'utf8')); } catch {}
@@ -91,12 +123,17 @@ async function check(host) {
   const t0 = performance.now();
   let status = 'offline', code = null;
   try {
-    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': 'kb-portal-health/1.0' } });
-    code = res.status;
-    let body = '';
-    if (code === 404) body = (await res.text()).slice(0, 64);
-    res.body?.cancel?.().catch(() => {});
-    if (code === 404 && body.trim() === '404 page not found') status = 'offline'; // Traefik: no route/container
+    let r;
+    const path = s.path && s.path !== '/' ? s.path : '/';
+    if (originReachable) {
+      try { r = await probeOrigin(host, path, s.https); }
+      catch (e) {
+        if (['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH'].includes(e.code)) { originReachable = false; r = await probePublic(url); }
+        else throw e;
+      }
+    } else r = await probePublic(url);
+    code = r.code;
+    if (code === 404 && r.body.trim() === '404 page not found') status = 'offline'; // Traefik: no route/container
     else if ([502, 503, 504].includes(code)) status = 'offline';
     else if (code >= 500) status = 'degraded';
     else status = 'online';
