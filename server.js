@@ -188,7 +188,7 @@ const snapshot = () => ({
   generatedAt: Date.now(),
   discovery,
   services: [...services.values()].map(({ host, name, project, description, kind, status, latency, code, checkedAt, since, isNew, https }) =>
-    ({ host, name, project, description, kind, status, latency, code, checkedAt, since, isNew, url: `${https ? 'https' : 'http'}://${host}` }))
+    ({ host, name, project, description, kind, status, latency, code, checkedAt, since, isNew, url: `${kind === 'manual' && https === false ? 'http' : 'https'}://${host}` }))
     .sort((a, b) => a.project.localeCompare(b.project) || a.name.localeCompare(b.name)),
 });
 
@@ -198,16 +198,25 @@ function broadcast() {
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const SEC_HEADERS = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+};
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
+  if (req.headers['x-forwarded-proto'] === 'http') {
+    res.writeHead(301, { location: `https://${req.headers.host}${req.url}` });
+    return res.end();
+  }
   if (url.pathname === '/api/services') {
-    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.writeHead(200, { ...SEC_HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(snapshot()));
   }
   if (url.pathname === '/api/events') {
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+    res.writeHead(200, { ...SEC_HEADERS, 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
     res.write(`retry: 3000\nevent: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
     clients.add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
@@ -222,9 +231,9 @@ http.createServer(async (req, res) => {
   if (rel.includes('..')) { res.writeHead(400); return res.end(); }
   try {
     const data = await readFile(join(ROOT, 'public', rel));
-    res.writeHead(200, { 'content-type': MIME[extname(rel)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.writeHead(200, { ...SEC_HEADERS, 'content-type': MIME[extname(rel)] || 'application/octet-stream', 'cache-control': 'no-cache' });
     res.end(data);
-  } catch { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found'); }
+  } catch { res.writeHead(404, { ...SEC_HEADERS, 'content-type': 'text/plain' }); res.end('Not found'); }
 }).listen(PORT, () => console.log(`portal on :${PORT} (${DOKPLOY_URL ? 'dokploy discovery on' : 'manual services only'})`));
 
 let started = false;
