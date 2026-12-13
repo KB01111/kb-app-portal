@@ -36,14 +36,16 @@
   <div class="tools">
     <label class="search">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="Filter by name or subdomain" autocomplete="off" spellcheck="false">
+      <input id="q" type="search" placeholder="Filter by name, subdomain or hosting" autocomplete="off" spellcheck="false">
       <kbd aria-hidden="true">/</kbd>
     </label>
-    <div class="seg" role="group" aria-label="Status filter">
+    <div class="seg" id="status-seg" role="group" aria-label="Status filter">
       <button type="button" data-f="all" aria-pressed="true">All <b id="n-all">0</b></button>
       <button type="button" data-f="online" aria-pressed="false">Online <b id="n-online">0</b></button>
       <button type="button" data-f="offline" aria-pressed="false">Offline <b id="n-offline">0</b></button>
     </div>
+    <span class="tools-label">Hosted on</span>
+    <div class="seg host-seg" id="host-seg" role="group" aria-label="Hosting filter"></div>
   </div>
 
   <div id="list" tabindex="-1"></div>

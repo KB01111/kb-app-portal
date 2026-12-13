@@ -90,19 +90,40 @@ async function discoverWorkers() {
     const hosts = [...(custom.get(sc.id) || [])];
     if (flags[i].status === 'fulfilled' && flags[i].value?.enabled && sub?.subdomain) hosts.push(`${sc.id}.${sub.subdomain}.workers.dev`);
     // One card per worker: prefer the custom domain, else workers.dev.
-    if (hosts[0] && !HIDE.has(hosts[0])) out.push({ host: hosts[0], name: sc.id, project: 'Cloudflare Workers', kind: 'worker', path: '/', https: true });
+    if (hosts[0] && !HIDE.has(hosts[0])) out.push({ host: hosts[0], name: sc.id, project: 'Cloudflare Workers', kind: 'worker', path: '/', https: true, category: 'workers', categoryLabel: 'Cloudflare Workers' });
   });
   return out;
 }
 
-const inScope = (host) => host && (host === DOMAIN || host.endsWith('.' + DOMAIN)) && !HIDE.has(host);
+const underDomain = (host) => host === DOMAIN || host.endsWith('.' + DOMAIN);
+const inScope = (host) => host && underDomain(host) && !HIDE.has(host);
+
+const KNOWN_CATS = {
+  dokploy: { label: 'Dokploy', short: 'Dokploy', order: 0 },
+  workers: { label: 'Cloudflare Workers', short: 'Workers', order: 1 },
+  vercel: { label: 'Vercel', short: 'Vercel', order: 2 },
+  other: { label: 'Other', short: 'Other', order: 3 },
+};
+const CAT_ALIASES = { cloudflare: 'workers', 'cloudflare-workers': 'workers', cf: 'workers', worker: 'workers', workers: 'workers', manual: 'other', other: 'other', dokploy: 'dokploy', vercel: 'vercel' };
+const slugCat = (v) => String(v).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+function resolveCategory(raw, labelHint) {
+  if (raw == null || !String(raw).trim()) return null;
+  const slug = slugCat(raw);
+  const id = KNOWN_CATS[slug] ? slug : CAT_ALIASES[slug];
+  if (id) return { category: id, categoryLabel: KNOWN_CATS[id].label };
+  if (!slug) return null;
+  return { category: slug, categoryLabel: String(labelHint || raw).trim() || slug };
+}
+const inferCategory = (host) => host.endsWith('.vercel.app')
+  ? { category: 'vercel', categoryLabel: 'Vercel' }
+  : host.endsWith('.workers.dev')
+    ? { category: 'workers', categoryLabel: 'Cloudflare Workers' }
+    : { category: 'other', categoryLabel: 'Other' };
+const explicitCategory = (e) => resolveCategory(e.category || e.hosting || e.provider || e.platform, e.categoryLabel);
+const categoryOrder = (s) => KNOWN_CATS[s.category]?.order ?? 4;
 
 async function discover() {
   const found = new Map();
-  for (const e of extra) {
-    const host = String(e.host || '').toLowerCase();
-    if (host) found.set(host, { host, name: e.name || host, project: e.project || 'Other', kind: 'manual', path: e.path || '/', https: e.https !== false });
-  }
   if (DOKPLOY_URL && API_KEY) {
     try {
       const projects = await dokploy('project.all');
@@ -118,7 +139,7 @@ async function discover() {
         for (const d of r.value) {
           const host = String(d.host || '').toLowerCase();
           if (!inScope(host) || found.has(host)) continue;
-          found.set(host, { host, name: j.name, project: j.p.name, description: j.p.description || '', kind: j.kind, path: d.path || '/', https: d.https !== false });
+          found.set(host, { host, name: j.name, project: j.p.name, description: j.p.description || '', kind: j.kind, path: d.path || '/', https: d.https !== false, category: 'dokploy', categoryLabel: 'Dokploy' });
         }
       });
       discovery = { ok: true, error: null, at: Date.now() };
@@ -130,6 +151,21 @@ async function discover() {
     try { for (const w of await discoverWorkers()) if (!found.has(w.host)) found.set(w.host, w); workersOk = true; }
     catch (e) { workersOk = false; if (env.DEBUG_CHECK) console.log('workers discovery failed', e.message); }
   }
+  for (const e of extra) {
+    const host = String(e.host || '').toLowerCase();
+    if (!host) continue;
+    const explicit = explicitCategory(e);
+    const cat = explicit || inferCategory(host);
+    const existing = found.get(host);
+    if (existing) {
+      // Explicit category overrides a discovered service's category only,
+      // keeping its discovered name/project/kind (e.g. Dokploy info).
+      if (explicit) Object.assign(existing, cat);
+      if (e.name) existing.name = e.name; if (e.project) existing.project = e.project; if (e.path) existing.path = e.path; if (e.https !== undefined) existing.https = e.https !== false;
+      continue;
+    }
+    found.set(host, { host, name: e.name || host, project: e.project || 'Other', kind: 'manual', path: e.path || '/', https: e.https !== false, ...cat });
+  }
   let changed = false;
   for (const [host, info] of found) {
     if (!services.has(host)) {
@@ -139,7 +175,7 @@ async function discover() {
     } else {
       const s = services.get(host);
       const merged = { ...s, ...info };
-      if (JSON.stringify([s.name, s.project, s.path, s.kind]) !== JSON.stringify([merged.name, merged.project, merged.path, merged.kind])) changed = true;
+      if (JSON.stringify([s.name, s.project, s.path, s.kind, s.category, s.categoryLabel]) !== JSON.stringify([merged.name, merged.project, merged.path, merged.kind, merged.category, merged.categoryLabel])) changed = true;
       Object.assign(s, info);
     }
   }
@@ -156,7 +192,11 @@ async function check(host) {
   try {
     let r;
     const path = s.path && s.path !== '/' ? s.path : '/';
-    if (s.kind === 'worker') r = await probePublic(url);
+    // External hosting is probed publicly; in-domain Dokploy apps (app/compose)
+    // always probe via the Traefik origin, even if their category is overridden.
+    const external = (s.kind === 'app' || s.kind === 'compose') && underDomain(s.host) ? false
+      : (s.kind === 'worker' || s.category === 'workers' || s.category === 'vercel' || !underDomain(s.host));
+    if (external) r = await probePublic(url);
     else if (originReachable) {
       try { r = await probeOrigin(host, path, s.https); }
       catch (e) {
@@ -165,7 +205,7 @@ async function check(host) {
       }
     } else r = await probePublic(url);
     code = r.code;
-    if (s.kind !== 'worker' && code === 404 && r.body.trim() === '404 page not found') status = 'offline'; // Traefik: no route/container
+    if (!external && code === 404 && r.body.trim() === '404 page not found') status = 'offline'; // Traefik: no route/container
     else if ([502, 503, 504].includes(code)) status = 'offline';
     else if (code >= 500) status = 'degraded';
     else status = 'online';
@@ -187,9 +227,14 @@ const snapshot = () => ({
   portal: DOMAIN,
   generatedAt: Date.now(),
   discovery,
-  services: [...services.values()].map(({ host, name, project, description, kind, status, latency, code, checkedAt, since, isNew, https }) =>
-    ({ host, name, project, description, kind, status, latency, code, checkedAt, since, isNew, url: `${kind === 'manual' && https === false ? 'http' : 'https'}://${host}` }))
-    .sort((a, b) => a.project.localeCompare(b.project) || a.name.localeCompare(b.name)),
+  services: [...services.values()].map(({ host, name, project, description, kind, status, latency, code, checkedAt, since, isNew, https, category, categoryLabel }) => {
+    const cat = category ? { category, categoryLabel: categoryLabel || KNOWN_CATS[category]?.label || category }
+      : kind === 'worker' ? { category: 'workers', categoryLabel: 'Cloudflare Workers' }
+      : kind === 'app' || kind === 'compose' ? { category: 'dokploy', categoryLabel: 'Dokploy' }
+      : inferCategory(host);
+    return { host, name, project, description, kind, ...cat, status, latency, code, checkedAt, since, isNew, url: `${kind === 'manual' && https === false ? 'http' : 'https'}://${host}` };
+  })
+    .sort((a, b) => categoryOrder(a) - categoryOrder(b) || (categoryOrder(a) === 4 ? a.categoryLabel.localeCompare(b.categoryLabel) : 0) || a.project.localeCompare(b.project) || a.name.localeCompare(b.name)),
 });
 
 function broadcast() {
