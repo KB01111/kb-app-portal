@@ -137,7 +137,7 @@ async function check(host) {
     else if ([502, 503, 504].includes(code)) status = 'offline';
     else if (code >= 500) status = 'degraded';
     else status = 'online';
-  } catch { status = 'offline'; }
+  } catch (e) { status = "offline"; if (env.DEBUG_CHECK) console.log("check failed", host, e.message); }
   const latency = status === 'offline' ? null : Math.round(performance.now() - t0);
   const prev = s.status;
   s.status = status; s.code = code; s.latency = latency; s.checkedAt = Date.now();
