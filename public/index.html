@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Helios · kbhelios.dpdns.org</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<a class="skip" href="#list">Skip to services</a>
+<header class="bar">
+  <div class="bar-inner">
+    <a class="brand" href="/" aria-label="Helios home">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></g></svg>
+      <span>Helios</span>
+    </a>
+    <span class="domain" id="domain">kbhelios.dpdns.org</span>
+    <div class="bar-end">
+      <span class="live" id="live" role="status"><i></i><span id="live-text">Connecting</span></span>
+      <button class="btn" id="refresh" type="button" aria-label="Check all services now">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+        <span>Check now</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="summary" aria-live="polite">
+    <h1 id="headline">Checking your services…</h1>
+    <p id="subline" class="muted"></p>
+  </section>
+
+  <div class="tools">
+    <label class="search">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Filter by name or subdomain" autocomplete="off" spellcheck="false">
+      <kbd aria-hidden="true">/</kbd>
+    </label>
+    <div class="seg" role="group" aria-label="Status filter">
+      <button type="button" data-f="all" aria-pressed="true">All <b id="n-all">0</b></button>
+      <button type="button" data-f="online" aria-pressed="false">Online <b id="n-online">0</b></button>
+      <button type="button" data-f="offline" aria-pressed="false">Offline <b id="n-offline">0</b></button>
+    </div>
+  </div>
+
+  <div id="list" tabindex="-1"></div>
+</main>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
