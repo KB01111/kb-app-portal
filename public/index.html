@@ -6,10 +6,11 @@
 <meta name="color-scheme" content="dark light">
 <title>Helios · kbhelios.dpdns.org</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css?v=2">
+<link rel="stylesheet" href="/app.css?v=7">
+<link rel="stylesheet" href="/beam.css?v=7">
 </head>
 <body>
-<a class="skip" href="#list">Skip to services</a>
+<a class="skip" href="#content">Skip to services</a>
 <header class="bar">
   <div class="bar-inner">
     <a class="brand" href="/" aria-label="Helios home">
@@ -27,29 +28,43 @@
   </div>
 </header>
 
-<main>
-  <section class="summary" aria-live="polite">
-    <h1 id="headline">Checking your services…</h1>
-    <p id="subline" class="muted"></p>
-  </section>
+<main class="layout">
+  <aside class="rail" aria-label="Status and filters">
+    <section class="summary" aria-live="polite">
+      <h1 id="headline">Checking your services…</h1>
+      <p id="subline" class="muted"></p>
+    </section>
 
-  <div class="tools">
-    <label class="search">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="Filter by name, subdomain or hosting" autocomplete="off" spellcheck="false">
-      <kbd aria-hidden="true">/</kbd>
-    </label>
-    <div class="seg" id="status-seg" role="group" aria-label="Status filter">
-      <button type="button" data-f="all" aria-pressed="true">All <b id="n-all">0</b></button>
-      <button type="button" data-f="online" aria-pressed="false">Online <b id="n-online">0</b></button>
-      <button type="button" data-f="offline" aria-pressed="false">Offline <b id="n-offline">0</b></button>
+    <div class="tools">
+      <label class="search">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="sr-only" id="q-label">Filter services</span>
+        <input id="q" type="search" aria-labelledby="q-label" placeholder="Filter by name, subdomain or hosting" autocomplete="off" spellcheck="false">
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+      <div class="seg" id="status-seg" role="group" aria-label="Status filter">
+        <button type="button" data-f="all" aria-pressed="true">All <b id="n-all">0</b></button>
+        <button type="button" data-f="online" aria-pressed="false">Online <b id="n-online">0</b></button>
+        <button type="button" data-f="offline" aria-pressed="false">Offline <b id="n-offline">0</b></button>
+      </div>
+      <span class="tools-label">Hosted on</span>
+      <div class="seg host-seg" id="host-seg" role="group" aria-label="Hosting filter"></div>
     </div>
-    <span class="tools-label">Hosted on</span>
-    <div class="seg host-seg" id="host-seg" role="group" aria-label="Hosting filter"></div>
-  </div>
+  </aside>
 
-  <div id="list" tabindex="-1"></div>
+  <section class="content" id="content" tabindex="-1" aria-label="Services">
+    <div class="content-tools">
+      <div class="seg view-seg" id="view-seg" role="group" aria-label="View mode">
+        <button type="button" data-v="list" aria-pressed="true">List</button>
+        <button type="button" data-v="map" aria-pressed="false">Beam map</button>
+      </div>
+    </div>
+    <div id="list" tabindex="-1"></div>
+    <div id="beam-view" hidden>
+      <div id="beam"></div>
+    </div>
+  </section>
 </main>
-<script src="/app.js?v=2" type="module"></script>
+<script src="/app.js?v=7" type="module"></script>
 </body>
 </html>
