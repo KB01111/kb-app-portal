@@ -1,15 +1,21 @@
+import { mountBeam } from './beam.js';
+
 const $ = (s) => document.querySelector(s);
 const list = $('#list'), q = $('#q'), statusSeg = $('#status-seg'), hostSeg = $('#host-seg');
-let data = null, filter = 'all', hostFilter = 'all';
+const viewSeg = $('#view-seg'), beamView = $('#beam-view'), beamMount = $('#beam'), beamEmpty = $('#beam-empty');
+const beam = mountBeam(beamMount);
+let data = null, filter = 'all', hostFilter = 'all', view = 'list';
 
 const params = new URLSearchParams(location.search);
 if (['all', 'online', 'offline'].includes(params.get('status'))) filter = params.get('status');
 hostFilter = (params.get('category') || params.get('host') || 'all').trim().toLowerCase() || 'all';
+view = params.get('view') === 'map' ? 'map' : 'list';
 if (params.has('q')) q.value = params.get('q') || '';
 function syncUrl() {
   const u = new URL(location.href);
   if (filter === 'all') u.searchParams.delete('status'); else u.searchParams.set('status', filter);
   if (hostFilter === 'all') { u.searchParams.delete('category'); u.searchParams.delete('host'); } else u.searchParams.set('category', hostFilter);
+  if (view === 'map') u.searchParams.set('view', 'map'); else u.searchParams.delete('view');
   const term = q.value;
   if (term) u.searchParams.set('q', term); else u.searchParams.delete('q');
   history.replaceState(null, '', u.pathname + u.search);
@@ -141,6 +147,22 @@ function render() {
       `<section class="group"><h2>${esc(cat.label)} <small>${total}</small></h2>${[...projects].map(([p, items]) =>
         `${p === cat.label || p === cat.short ? '' : `<h3 class="subhead">${esc(p)} <small>${items.length}</small></h3>`}<div class="rows">${[...items].sort(byStatus).map(row).join('')}</div>`).join('')}</section>`).join('');
   }
+
+  if (view === 'map') {
+    list.hidden = true;
+    beamView.hidden = false;
+    if (!shown.length) {
+      beamMount.hidden = true;
+      beamEmpty.hidden = false;
+    } else {
+      beamEmpty.hidden = true;
+      beamMount.hidden = false;
+      beam.update(shown, data.portal);
+    }
+  } else {
+    list.hidden = false;
+    beamView.hidden = true;
+  }
 }
 
 function setLive(on) {
@@ -167,7 +189,15 @@ hostSeg.addEventListener('click', (e) => {
   hostFilter = b.dataset.cat;
   render();
 });
-list.addEventListener('click', (e) => {
+viewSeg.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b) return;
+  view = b.dataset.v;
+  for (const x of viewSeg.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+  render();
+});
+for (const b of viewSeg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === view));
+document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-clear]')) return;
   q.value = ''; filter = 'all'; hostFilter = 'all';
   render();

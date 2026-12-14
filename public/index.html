@@ -6,7 +6,8 @@
 <meta name="color-scheme" content="dark light">
 <title>Helios · kbhelios.dpdns.org</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css?v=4">
+<link rel="stylesheet" href="/app.css?v=5">
+<link rel="stylesheet" href="/beam.css?v=5">
 </head>
 <body>
 <a class="skip" href="#list">Skip to services</a>
@@ -52,9 +53,23 @@
   </aside>
 
   <section class="content" aria-label="Services">
+    <div class="content-tools">
+      <div class="seg view-seg" id="view-seg" role="group" aria-label="View mode">
+        <button type="button" data-v="list" aria-pressed="true">List</button>
+        <button type="button" data-v="map" aria-pressed="false">Beam map</button>
+      </div>
+    </div>
     <div id="list" tabindex="-1"></div>
+    <div id="beam-view" hidden>
+      <div id="beam"></div>
+      <div class="empty" id="beam-empty" hidden>
+        <h2>No services to map</h2>
+        <p>There are no services to show on the beam right now. Try clearing search and filters, or switch back to the list.</p>
+        <button type="button" class="btn" data-clear>Clear search and filters</button>
+      </div>
+    </div>
   </section>
 </main>
-<script src="/app.js?v=4" type="module"></script>
+<script src="/app.js?v=5" type="module"></script>
 </body>
 </html>

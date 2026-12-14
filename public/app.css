@@ -74,6 +74,9 @@ body { margin: 0; font: 15px/1.5 var(--sans); color: var(--text); background: va
 main.layout { max-width: var(--shell); margin: 0 auto; padding: var(--sp-9) calc(var(--sp-6) + env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) calc(var(--sp-6) + env(safe-area-inset-left)); display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: var(--rail-gap); align-items: start; }
 .rail { position: sticky; top: calc(57px + var(--sp-6)); display: grid; gap: var(--sp-6); min-width: 0; }
 .content { min-width: 0; }
+.content-tools { display: flex; justify-content: flex-end; margin-bottom: var(--sp-4); }
+.view-seg { grid-auto-flow: column; grid-auto-columns: auto; }
+.view-seg button { text-align: center; white-space: nowrap; }
 .summary h1 { margin: 0; font-size: 28px; line-height: 1.25; letter-spacing: -0.02em; font-weight: 650; text-wrap: balance; }
 .summary h1 .bad { color: var(--bad); }
 .summary p { margin: var(--sp-2) 0 0; font-size: 14px; }
