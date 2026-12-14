@@ -2,7 +2,7 @@ import { mountBeam } from './beam.js';
 
 const $ = (s) => document.querySelector(s);
 const list = $('#list'), q = $('#q'), statusSeg = $('#status-seg'), hostSeg = $('#host-seg');
-const viewSeg = $('#view-seg'), beamView = $('#beam-view'), beamMount = $('#beam'), beamEmpty = $('#beam-empty');
+const viewSeg = $('#view-seg'), beamView = $('#beam-view'), beamMount = $('#beam');
 const beam = mountBeam(beamMount);
 let data = null, filter = 'all', hostFilter = 'all', view = 'list';
 
@@ -149,16 +149,10 @@ function render() {
   }
 
   if (view === 'map') {
-    list.hidden = true;
-    beamView.hidden = false;
-    if (!shown.length) {
-      beamMount.hidden = true;
-      beamEmpty.hidden = false;
-    } else {
-      beamEmpty.hidden = true;
-      beamMount.hidden = false;
-      beam.update(shown, data.portal);
-    }
+    const hasMap = shown.length > 0;
+    list.hidden = hasMap;
+    beamView.hidden = !hasMap;
+    if (hasMap) beam.update(shown, data.portal);
   } else {
     list.hidden = false;
     beamView.hidden = true;

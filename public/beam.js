@@ -210,6 +210,7 @@ export function mountBeam(mount) {
     const grad = gradEls[i];
     if (!line || !g || !grad) return;
     const L = lengths[i] || 0;
+    if (L <= 0) return;
     const seg = Math.min(84, L * 0.42);
     const head = easeInOut(t) * (L + seg);
 
@@ -281,6 +282,7 @@ export function mountBeam(mount) {
     toolEls.forEach((el, k) => el?.toggleAttribute('data-tip', k === i));
     lineEls.forEach((el, k) => el?.toggleAttribute('data-focus', k === i));
     pulseEls.forEach((el, k) => el?.toggleAttribute('data-focus', k === i));
+    if (i === null) root._beamArmed = null;
   }
 
   function createTile() {
@@ -303,9 +305,10 @@ export function mountBeam(mount) {
       const touch = root._beamPointer === 'touch';
       root._beamPointer = null;
       if (!touch || e.detail === 0) return;
-      if (root._beamArmed !== i) {
+      const key = a.href || String(i);
+      if (root._beamArmed !== key) {
         e.preventDefault();
-        root._beamArmed = i;
+        root._beamArmed = key;
         setFocus(i);
       } else {
         root._beamArmed = null;
@@ -478,7 +481,19 @@ export function mountBeam(mount) {
   });
   io.observe(root);
 
-  const onReduceChange = () => { if (!reduceMQ.matches) { measure(); kick(); } };
+  const onReduceChange = () => {
+    if (reduceMQ.matches) {
+      queue = [];
+      syncFrom = 0;
+      syncTo = 0;
+      wasSyncing = false;
+      hub.removeAttribute('data-syncing');
+      for (let i = 0; i < n; i++) hide(i);
+      return;
+    }
+    measure();
+    kick();
+  };
   reduceMQ.addEventListener?.('change', onReduceChange);
 
   function destroy() {

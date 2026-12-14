@@ -113,8 +113,8 @@ a.beam__tool:hover { background: var(--panel-2); border-color: color-mix(in oklc
   box-shadow: 0 0 0 2px var(--beam-card);
 }
 .beam__dot-status[data-status="online"] { background: var(--ok); }
-.beam__dot-status[data-status="offline"] { background: var(--bad); }
-.beam__dot-status[data-status="degraded"] { background: var(--warn); }
+.beam__dot-status[data-status="offline"] { background: transparent; border: 2px solid var(--bad); }
+.beam__dot-status[data-status="degraded"] { background: var(--warn); border-radius: 2px; transform: rotate(45deg); }
 .beam__dot-status[data-status="checking"] { background: var(--muted); animation: beam-blink 1.1s ease-in-out infinite; }
 @keyframes beam-blink { 50% { opacity: 0.25; } }
 
