@@ -1,6 +1,6 @@
 const $ = (s) => document.querySelector(s);
 const list = $('#list'), q = $('#q'), statusSeg = $('#status-seg'), hostSeg = $('#host-seg');
-let data = null, filter = 'all', hostFilter = 'all', seen = new Set(), firstRender = true;
+let data = null, filter = 'all', hostFilter = 'all';
 
 const params = new URLSearchParams(location.search);
 if (['all', 'online', 'offline'].includes(params.get('status'))) filter = params.get('status');
@@ -72,27 +72,27 @@ const ago = (t) => {
 const arrow = '<svg class="go" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 
 function skeleton() {
-  list.innerHTML = '<div class="group skeleton"><div class="cards">' + Array.from({ length: 6 }, () =>
-    '<div class="card"><div class="card-head"><div class="sk" style="width:40px;height:40px;border-radius:11px"></div><div><div class="sk" style="width:55%;margin-bottom:8px"></div><div class="sk" style="width:80%;height:10px"></div></div></div><div class="card-foot"><div class="sk" style="width:70px;height:20px;border-radius:999px"></div></div></div>').join('') + '</div></div>';
+  list.innerHTML = '<div class="group skeleton"><div class="rows">' + Array.from({ length: 6 }, () =>
+    '<div class="row"><div><div class="sk" style="width:55%;margin-bottom:8px"></div><div class="sk" style="width:80%;height:10px"></div></div><div class="sk" style="width:70px;height:20px;border-radius:999px"></div></div>').join('') + '</div></div>';
 }
 
-function card(s) {
+function row(s) {
   const cat = catOf(s);
   const lat = s.latency != null ? s.latency + ' ms' : (s.code ? 'HTTP ' + s.code : '');
   const dur = s.status === 'checking' ? '' : (s.status === 'online' ? 'up ' : 'since ') + ago(s.since).replace(' ago', '');
-  return `<a class="card${firstRender || seen.has(s.host) ? '' : ' enter'}" data-s="${s.status}" data-k="${esc(cat.id)}" data-kind="${esc(s.kind || '')}" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.name)}, ${LABEL[s.status]}. Open ${esc(s.host)}">
-    <div class="card-head">
-      <span class="mono" aria-hidden="true">${esc(s.name.trim().charAt(0) || '?')}</span>
-      <span class="name"><strong>${esc(s.name)}${s.isNew ? '<span class="tag">New</span>' : ''}</strong><span class="host">${esc(s.host)}</span></span>
-      ${arrow}
-    </div>
-    <div class="card-foot">
+  return `<a class="row" data-s="${s.status}" data-k="${esc(cat.id)}" data-kind="${esc(s.kind || '')}" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.name)}, ${LABEL[s.status]}. Open ${esc(s.host)}">
+    <span class="name"><strong>${esc(s.name)}${s.isNew ? '<span class="tag">New</span>' : ''}</strong><span class="host">${esc(s.host)}</span></span>
+    <span class="row-meta">
       <span class="state" data-s="${s.status}"><i></i>${LABEL[s.status]}</span>
       <span class="num" title="Response time and time in this state">${[lat, dur].filter(Boolean).join(' · ')}</span>
       <span class="kind">${esc(cat.short)}</span>
-    </div>
+    </span>
+    ${arrow}
   </a>`;
 }
+
+const STATUS_ORDER = { offline: 0, degraded: 1, checking: 2, online: 3 };
+const byStatus = (a, b) => (STATUS_ORDER[a.status] ?? 4) - (STATUS_ORDER[b.status] ?? 4);
 
 function render() {
   if (!data) return;
@@ -139,10 +139,8 @@ function render() {
     }
     list.innerHTML = [...cats.values()].sort((a, b) => byCat(a.cat, b.cat)).map(({ cat, projects, total }) =>
       `<section class="group"><h2>${esc(cat.label)} <small>${total}</small></h2>${[...projects].map(([p, items]) =>
-        `${p === cat.label || p === cat.short ? '' : `<h3 class="subhead">${esc(p)} <small>${items.length}</small></h3>`}<div class="cards">${items.map(card).join('')}</div>`).join('')}</section>`).join('');
+        `${p === cat.label || p === cat.short ? '' : `<h3 class="subhead">${esc(p)} <small>${items.length}</small></h3>`}<div class="rows">${[...items].sort(byStatus).map(row).join('')}</div>`).join('')}</section>`).join('');
   }
-  all.forEach(s => seen.add(s.host));
-  firstRender = false;
 }
 
 function setLive(on) {
