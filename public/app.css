@@ -1,11 +1,11 @@
 :root {
   color-scheme: dark light;
-  --bg: oklch(0.17 0.008 70);
-  --panel: oklch(0.205 0.009 70);
-  --panel-2: oklch(0.235 0.01 70);
-  --line: oklch(0.31 0.01 70);
-  --text: oklch(0.95 0.008 80);
-  --muted: oklch(0.8 0.012 75);
+  --bg: oklch(0.15 0.012 255);
+  --panel: oklch(0.19 0.014 255);
+  --panel-2: oklch(0.225 0.015 255);
+  --line: oklch(0.30 0.014 255);
+  --text: oklch(0.95 0.006 255);
+  --muted: oklch(0.78 0.012 255);
   --accent: oklch(0.8 0.15 70);
   --on-accent: oklch(0.2 0.03 70);
   --ok: oklch(0.8 0.17 150);
@@ -49,7 +49,7 @@ body { margin: 0; font: 15px/1.5 var(--sans); color: var(--text); background: va
 .muted { color: var(--muted); }
 .skip { position: absolute; inset-inline-start: 12px; top: -48px; background: var(--accent); color: var(--on-accent); padding: 8px 12px; border-radius: 8px; z-index: 10; }
 .skip:focus { top: 12px; }
-#list { scroll-margin-top: 88px; }
+#content { scroll-margin-top: 88px; }
 
 .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
 .bar-inner { max-width: var(--shell); margin: 0 auto; padding: var(--sp-3) calc(var(--sp-6) + env(safe-area-inset-right)) var(--sp-3) calc(var(--sp-6) + env(safe-area-inset-left)); display: flex; align-items: center; gap: var(--sp-3); }

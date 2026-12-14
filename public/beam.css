@@ -179,7 +179,7 @@ a.beam__tool:hover { background: var(--panel-2); border-color: color-mix(in oklc
   display: block;
   height: 26px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-md);
   background: var(--beam-card);
 }
 .beam__chip-inner {
@@ -200,15 +200,6 @@ a.beam__tool:hover { background: var(--panel-2); border-color: color-mix(in oklc
 .beam__dot[data-idle] { background: var(--beam-faint); }
 .beam__center[data-syncing] .beam__dot { animation: beam-breathe 1.1s ease-in-out infinite; }
 @keyframes beam-breathe { 50% { box-shadow: 0 0 0 3px var(--beam-ring); } }
-
-.beam__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 
 /* Narrow: senders above, receivers below, vertical beams */
 @container (max-width: 459px) {

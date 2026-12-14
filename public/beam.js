@@ -49,7 +49,6 @@ export function mountBeam(mount) {
       </div>
       <div class="beam__group beam__group--out"></div>
     </div>
-    <span class="beam__sr" aria-live="polite"></span>
   </div>`;
 
   const root = mount.querySelector('.beam');
@@ -295,9 +294,23 @@ export function mountBeam(mount) {
       <span class="beam__dot-status" aria-hidden="true"></span>
       <span class="beam__tip" aria-hidden="true"></span>`;
     a.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') setFocus(Number(a.dataset.index)); });
-    a.addEventListener('pointerleave', () => { if (focusIndex === Number(a.dataset.index)) setFocus(null); });
+    a.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && focusIndex === Number(a.dataset.index)) setFocus(null); });
     a.addEventListener('focusin', () => { if (a.matches(':focus-visible')) setFocus(Number(a.dataset.index)); });
     a.addEventListener('focusout', () => { if (focusIndex === Number(a.dataset.index)) setFocus(null); });
+    a.addEventListener('pointerdown', (e) => { root._beamPointer = e.pointerType; });
+    a.addEventListener('click', (e) => {
+      const i = Number(a.dataset.index);
+      const touch = root._beamPointer === 'touch';
+      root._beamPointer = null;
+      if (!touch || e.detail === 0) return;
+      if (root._beamArmed !== i) {
+        e.preventDefault();
+        root._beamArmed = i;
+        setFocus(i);
+      } else {
+        root._beamArmed = null;
+      }
+    });
     return a;
   }
 
@@ -386,14 +399,20 @@ export function mountBeam(mount) {
     const total = services.length;
     const off = services.filter((s) => s.status === 'offline').length;
     const deg = services.filter((s) => s.status === 'degraded').length;
-    const checking = services.some((s) => s.status === 'checking');
+    const checking = services.filter((s) => s.status === 'checking').length;
+    const online = services.filter((s) => s.status === 'online').length;
 
     let txt;
     if (!total) txt = 'No services';
-    else if (checking) txt = 'Checking…';
-    else if (off) txt = `${off} down · ${total - off} up`;
-    else if (deg) txt = `${deg} degraded · ${total} online`;
-    else txt = `${total} online`;
+    else if (checking === total) txt = 'Checking…';
+    else {
+      const parts = [];
+      if (off) parts.push(`${off} down`);
+      if (deg) parts.push(`${deg} degraded`);
+      if (online) parts.push(`${online} up`);
+      if (checking) parts.push(`${checking} checking`);
+      txt = parts.join(' · ') || 'Checking…';
+    }
 
     statusEl.textContent = txt;
     dot.toggleAttribute('data-idle', total === 0 || off === total);
