@@ -12,7 +12,7 @@ Portal for `https://kbhelios.dpdns.org/`. Lists every app under `*.kbhelios.dpdn
 3. Domain: add `kbhelios.dpdns.org`, HTTPS on, port 3000 (for Traefik routing).
 4. Cloudflare Tunnel (`dokploy-helios`) ingress: `kbhelios.dpdns.org` and `*.kbhelios.dpdns.org` -> `http://dokploy-traefik:80`; `dokploy.kbhelios.dpdns.org` -> `http://dokploy:3000`.
 5. DNS in the Cloudflare zone `kbhelios.dpdns.org`: apex and wildcard CNAMEs to `<tunnel-id>.cfargotunnel.com`, Proxied (orange cloud). Never leave the apex DNS-only / as an A record to a bare IP — visitors then reach the origin's self-signed cert and Chrome shows "Your connection to this site is not secure".
-6. Auto-deploy: a GitHub webhook on this repo (push events) posts to Dokploy's `/api/deploy/<token>` URL (Dokploy → kb-portal → Deployments tab). Dokploy's **Auto Deploy** is on and its git branch is `master` (the repo's default branch), so every push/merge to `master` redeploys automatically — no manual Deploy click needed. If deploys stop, check Recent Deliveries under repo Settings → Webhooks; note that regenerating the token in Dokploy requires updating the webhook URL to match.
+6. Auto-deploy: a GitHub webhook on this repo (push events) posts to Dokploy's `/api/deploy/<token>` URL (Dokploy → kb-portal → Deployments tab). Dokploy's **Auto Deploy** is on and its git branch is `master` (the repo's default branch), so every push/merge to `master` redeploys automatically — no manual Deploy click needed. If deploys stop, check Recent Deliveries under repo Settings → Webhooks; note that regenerating the token in Dokploy requires updating the webhook URL to match. (Last verified 2026-12-15.)
 
 ## Categories & hosting
 
